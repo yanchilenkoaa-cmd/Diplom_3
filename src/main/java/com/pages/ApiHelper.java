@@ -1,44 +1,36 @@
 package com.pages;
 
+import io.qameta.allure.Step;
 import io.restassured.RestAssured;
 import io.restassured.response.Response;
-
 import java.util.Map;
 
 public class ApiHelper {
 
-    private static final String BASE_API_URL = "https://code.s3.yandex.net/qa-automation-engineer/python-full/diploma/Api-Stellar_Burgers.pdf";
-
     /**
      * Метод регистрации пользователя через API.
-     * Отправляет запрос и возвращает тело ответа в виде Map.
+     * Отправляет POST‑запрос и возвращает полный объект Response.
      */
-    public static Map<String, Object> registerUser(Map<String, Object> userData) {
-        Response response = RestAssured
+    @Step("API: Регистрация пользователя")
+    public static Response registerUser(Map<String, Object> userData) {
+        return RestAssured
                 .given()
                 .contentType("application/json")
                 .body(userData)
                 .when()
-                .post(BASE_API_URL + "/api/auth/register")
-                .then()
-                .statusCode(200)
-                .extract()
-                .response();
-
-        Map<String, Object> responseMap = response.as(Map.class);
-        return responseMap;
+                .post(Endpoints.REGISTER_USER);
     }
 
-    /**
+     /**
      * Метод удаления пользователя по accessToken.
+     * Отправляет DELETE‑запрос и возвращает полный объект Response.
      */
-    public static void deleteCurrentUser(String accessToken) {
-        RestAssured
+    @Step("API: Удаление пользователя")
+    public static Response deleteCurrentUser(String accessToken) {
+        return RestAssured
                 .given()
                 .header("Authorization", accessToken)
                 .when()
-                .delete(BASE_API_URL + "/api/auth/user")
-                .then()
-                .statusCode(202);
+                .delete(Endpoints.DELETE_USER);
     }
 }

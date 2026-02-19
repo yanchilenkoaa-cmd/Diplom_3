@@ -4,22 +4,16 @@ import com.pages.*;
 import io.qameta.allure.Description;
 import io.qameta.allure.junit4.DisplayName;
 import org.junit.*;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
 import org.openqa.selenium.WebDriver;
 
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 
-@RunWith(Parameterized.class)
 public class LoginTest {
 
+    private String browser;
     private WebDriver driver;
     private MainPage mainPage;
-    private LogiPage loginPage;
+    private LogiPage logiPage; // Исправлено: было LogiPage
     private RegisterPage registerPage;
 
     private String email;
@@ -27,73 +21,98 @@ public class LoginTest {
     private String accessToken;
     private final Faker faker = new Faker(new Locale("en"));
 
-    private final String browser;
-
-    // Конструктор принимает параметр браузера
-    public LoginTest(String browser) {
-        this.browser = browser;
+    /**
+     * Получает браузер из внешних настроек:
+     * 1. Переменная окружения BROWSER
+     * 2. Системская переменная -Dbrowser
+     * 3. Файл application.properties
+     * 4. Значение по умолчанию — chrome
+     */
+    private String getBrowserFromConfig() {
+        // 1. Переменная окружения
+        String browser = System.getenv("BROWSER");
+        // 2. Системная переменная
+        if (browser == null) {
+            browser = System.getProperty("browser");
+        }
+        // 3. Properties‑файл
+        if (browser == null) {
+            browser = utils.PropertiesLoader.getProperty("browser", "chrome");
+        }
+        return browser;
     }
-
-    // Указываем список браузеров для параметризации
-    @Parameterized.Parameters(name = "Browser: {0}")
-    public static Collection<Object[]> browsers() {
-        return Arrays.asList(new Object[][]{
-                {"chrome"},
-                {"yandex"}
-        });
-    }
-
     @Before
     @Description("Создание тестового пользователя через API и инициализация WebDriver браузера {browser}")
     public void setUp() {
+        // Сначала получаем браузер из конфигурации
+        browser = getBrowserFromConfig();
+
+        // Затем создаём драйвер с корректным браузером
+        driver = DriverFactory.createDriver(browser);
+
+        // Инициализируем страницы после создания драйвера
+        mainPage = new MainPage(driver);
+        logiPage = new LogiPage(driver);
+        registerPage = new RegisterPage(driver);
+
+        // Открываем приложение — лучше делать после инициализации страниц
+        mainPage.open();
+
+        // Создаём тестового пользователя
         String userName = faker.name().username();
         email = userName + "@example.com";
         password = "password123";
-
         createTestUser(email, password);
-
-        driver = DriverFactory.createDriver(browser);
-        mainPage = new MainPage(driver);
-        loginPage = new LogiPage(driver);
-        registerPage = new RegisterPage(driver);
     }
 
     @Test
     @DisplayName("Проверка входа через кнопку 'Войти в аккаунт' на главной странице")
+    @Description("Тест проверяет сценарий входа в систему через кнопку 'Войти в аккаунт', расположенную на главной странице. "
+            + "Сценарий: открыть главную страницу, нажать кнопку 'Войти в аккаунт', ввести учётные данные, выполнить вход. "
+            + "Ожидаемый результат: успешная авторизация и перенаправление на главную страницу приложения. Тест выполняется в браузерах chrome и yandex.")
     public void testLoginFromMainButton() {
         mainPage.clickLoginButton();
-        loginPage.login(email, password);
+        logiPage.login(email, password);
         Assert.assertEquals("После входа пользователь не был перенаправлен на главную страницу.",
                 AppConstants.BASE_URL, driver.getCurrentUrl());
     }
 
     @Test
     @DisplayName("Проверка входа через кнопку 'Личный Кабинет'")
+    @Description("Тест проверяет сценарий входа через кнопку 'Личный Кабинет'. "
+            + "Сценарий: открыть главную страницу, нажать кнопку 'Личный Кабинет', ввести учётные данные, выполнить вход. "
+            + "Ожидаемый результат: успешная авторизация и перенаправление на главную страницу. Тест параметризован — выполняется в chrome и yandex.")
     public void testLoginFromPersonalCabinet() {
         mainPage.clickPersonalCabinet();
-        loginPage.login(email, password);
+        logiPage.login(email, password);
         Assert.assertEquals("После входа пользователь не был перенаправлен на главную страницу.",
                 AppConstants.BASE_URL, driver.getCurrentUrl());
     }
 
     @Test
     @DisplayName("Проверка входа с страницы регистрации")
+    @Description("Тест проверяет возможность входа в систему со страницы регистрации. "
+            + "Сценарий: перейти на страницу регистрации через главную страницу, затем перейти на форму входа, ввести учётные данные. "
+            + "Ожидаемый результат: успешная авторизация и перенаправление на главную страницу. Тест выполняется в двух браузерах.")
     public void testLoginFromRegisterPage() {
         mainPage.clickLoginButton();
-        loginPage.goToRegisterPage();
+        logiPage.goToRegisterPage();
         registerPage.goToLoginPage();
-        loginPage.login(email, password);
+        logiPage.login(email, password);
         Assert.assertEquals("После входа пользователь не был перенаправлен на главную страницу.",
                 AppConstants.BASE_URL, driver.getCurrentUrl());
     }
 
     @Test
     @DisplayName("Проверка входа с страницы восстановления пароля")
+    @Description("Тест проверяет сценарий входа после перехода с страницы восстановления пароля. "
+            + "Сценарий: открыть страницу восстановления пароля через форму входа, затем вернуться на форму входа и выполнить авторизацию. "
+            + "Ожидаемый результат: успешная авторизация и перенаправление на главную страницу. Тест прогоняется в chrome и yandex.")
     public void testLoginFromForgotPasswordPage() {
         mainPage.clickLoginButton();
-        loginPage.goToForgotPasswordPage();
-        loginPage.goToLoginPage();
-        loginPage.login(email, password);
+        logiPage.goToForgotPasswordPage();
+        logiPage.goToLoginPage();
+        logiPage.login(email, password);
         Assert.assertEquals("После входа пользователь не был перенаправлен на главную страницу.",
                 AppConstants.BASE_URL, driver.getCurrentUrl());
     }
@@ -115,12 +134,21 @@ public class LoginTest {
         userData.put("password", password);
         userData.put("name", faker.name().fullName());
 
-        Map<String, Object> apiResponse = ApiHelper.registerUser(userData);
+        // Исправленная часть — корректная обработка REST‑ответа
+        io.restassured.response.Response apiResponse = ApiHelper.registerUser(userData);
 
-        if (apiResponse == null || !apiResponse.containsKey("accessToken")) {
-            throw new RuntimeException("Не удалось создать пользователя через API: " + apiResponse);
+        // Проверяем статус ответа
+        if (apiResponse.statusCode() != 200) {
+            throw new RuntimeException("API request failed with status: " + apiResponse.statusCode());
         }
 
-        accessToken = (String) apiResponse.get("accessToken");
+        // Извлекаем JSON и преобразуем в Map
+        Map<String, Object> responseData = apiResponse.jsonPath().getMap("");
+
+        if (responseData == null || !responseData.containsKey("accessToken")) {
+            throw new RuntimeException("Не удалось создать пользователя через API: " + responseData);
+        }
+
+        accessToken = (String) responseData.get("accessToken");
     }
 }

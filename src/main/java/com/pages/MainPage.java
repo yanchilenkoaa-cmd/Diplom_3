@@ -11,9 +11,9 @@ import java.util.Objects;
 public class MainPage extends BasePage {
 
     // Локаторы
-    private final By bunsTab = By.xpath("//div[./span[text()='Булки']]");
-    private final By saucesTab = By.xpath("//div[./span[text()='Соусы']]");
-    private final By fillingsTab = By.xpath("//div[./span[text()='Начинки']]");
+    private final By bunsTab = By.xpath("//span[text()='Булки']/ancestor::div[contains(@class, 'tab_tab')]");
+    private final By saucesTab = By.xpath("//span[text()='Соусы']/ancestor::div[contains(@class, 'tab_tab')]");
+    private final By fillingsTab = By.xpath("//span[text()='Начинки']/ancestor::div[contains(@class, 'tab_tab')]");
 
     // Локаторы для кнопок
     private final By loginButton = By.xpath("//button[text()='Войти в аккаунт']");
@@ -21,6 +21,15 @@ public class MainPage extends BasePage {
 
     public MainPage(WebDriver driver) {
         super(driver);
+    }
+    /**
+     * Открывает главную страницу приложения по BASE_URL
+     */
+    public void open() {
+        driver.get(AppConstants.BASE_URL);
+        // Ждём полной загрузки страницы
+        wait.until(driver -> ((JavascriptExecutor) driver)
+                .executeScript("return document.readyState").equals("complete"));
     }
 
     public void clickLoginButton() {
