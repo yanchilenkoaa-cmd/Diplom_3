@@ -5,6 +5,7 @@ import io.qameta.allure.Description;
 import io.qameta.allure.junit4.DisplayName;
 import org.junit.*;
 import org.openqa.selenium.WebDriver;
+import io.restassured.response.Response;
 
 import java.util.*;
 
@@ -13,12 +14,10 @@ public class LoginTest {
     private String browser;
     private WebDriver driver;
     private MainPage mainPage;
-    private LogiPage logiPage; // Исправлено: было LogiPage
+    private LogiPage logiPage;
     private RegisterPage registerPage;
-
-    private String email;
-    private String password;
     private String accessToken;
+    private AuthRequest testUser; // Используем AuthRequest вместо отдельных полей email/password
     private final Faker faker = new Faker(new Locale("en"));
 
     /**
@@ -29,90 +28,97 @@ public class LoginTest {
      * 4. Значение по умолчанию — chrome
      */
     private String getBrowserFromConfig() {
-        // 1. Переменная окружения
         String browser = System.getenv("BROWSER");
-        // 2. Системная переменная
         if (browser == null) {
             browser = System.getProperty("browser");
         }
-        // 3. Properties‑файл
         if (browser == null) {
             browser = utils.PropertiesLoader.getProperty("browser", "chrome");
         }
         return browser;
     }
+
     @Before
     @Description("Создание тестового пользователя через API и инициализация WebDriver браузера {browser}")
     public void setUp() {
-        // Сначала получаем браузер из конфигурации
         browser = getBrowserFromConfig();
-
-        // Затем создаём драйвер с корректным браузером
         driver = DriverFactory.createDriver(browser);
-
-        // Инициализируем страницы после создания драйвера
         mainPage = new MainPage(driver);
         logiPage = new LogiPage(driver);
         registerPage = new RegisterPage(driver);
-
-        // Открываем приложение — лучше делать после инициализации страниц
         mainPage.open();
+        testUser = createTestUser(); // Сохраняем созданного пользователя
+    }
 
-        // Создаём тестового пользователя
-        String userName = faker.name().username();
-        email = userName + "@example.com";
-        password = "password123";
-        createTestUser(email, password);
+    private AuthRequest createTestUser() {
+        // Создаём объект AuthRequest с полным набором данных
+        AuthRequest user = new AuthRequest(
+                faker.name().username() + "@example.com",
+                "password123",
+                faker.name().fullName()
+        );
+
+        // Сериализуем объект в JSON для отправки в API
+        Map<String, Object> userData = new HashMap<>();
+        userData.put("email", user.getEmail());
+        userData.put("password", user.getPassword());
+        userData.put("name", user.getName());
+
+        Response apiResponse = ApiHelper.registerUser(userData);
+
+        if (apiResponse.statusCode() != 200) {
+            throw new RuntimeException("API request failed with status: " + apiResponse.statusCode());
+        }
+
+        Map<String, Object> responseData = apiResponse.jsonPath().getMap("");
+        if (responseData == null || !responseData.containsKey("accessToken")) {
+            throw new RuntimeException("Не удалось создать пользователя через API: " + responseData);
+        }
+
+        accessToken = (String) responseData.get("accessToken");
+        return user; // Возвращаем объект пользователя для использования в тестах
     }
 
     @Test
     @DisplayName("Проверка входа через кнопку 'Войти в аккаунт' на главной странице")
-    @Description("Тест проверяет сценарий входа в систему через кнопку 'Войти в аккаунт', расположенную на главной странице. "
-            + "Сценарий: открыть главную страницу, нажать кнопку 'Войти в аккаунт', ввести учётные данные, выполнить вход. "
-            + "Ожидаемый результат: успешная авторизация и перенаправление на главную страницу приложения. Тест выполняется в браузерах chrome и yandex.")
+    @Description("Тест проверяет сценарий входа в систему через кнопку 'Войти в аккаунт', расположенную на главной странице.")
     public void testLoginFromMainButton() {
         mainPage.clickLoginButton();
-        logiPage.login(email, password);
+        logiPage.login(testUser.getEmail(), testUser.getPassword());
         Assert.assertEquals("После входа пользователь не был перенаправлен на главную страницу.",
                 AppConstants.BASE_URL, driver.getCurrentUrl());
     }
 
     @Test
     @DisplayName("Проверка входа через кнопку 'Личный Кабинет'")
-    @Description("Тест проверяет сценарий входа через кнопку 'Личный Кабинет'. "
-            + "Сценарий: открыть главную страницу, нажать кнопку 'Личный Кабинет', ввести учётные данные, выполнить вход. "
-            + "Ожидаемый результат: успешная авторизация и перенаправление на главную страницу. Тест параметризован — выполняется в chrome и yandex.")
+    @Description("Тест проверяет сценарий входа через кнопку 'Личный Кабинет'.")
     public void testLoginFromPersonalCabinet() {
         mainPage.clickPersonalCabinet();
-        logiPage.login(email, password);
+        logiPage.login(testUser.getEmail(), testUser.getPassword());
         Assert.assertEquals("После входа пользователь не был перенаправлен на главную страницу.",
                 AppConstants.BASE_URL, driver.getCurrentUrl());
     }
 
     @Test
     @DisplayName("Проверка входа с страницы регистрации")
-    @Description("Тест проверяет возможность входа в систему со страницы регистрации. "
-            + "Сценарий: перейти на страницу регистрации через главную страницу, затем перейти на форму входа, ввести учётные данные. "
-            + "Ожидаемый результат: успешная авторизация и перенаправление на главную страницу. Тест выполняется в двух браузерах.")
+    @Description("Тест проверяет возможность входа в систему со страницы регистрации.")
     public void testLoginFromRegisterPage() {
         mainPage.clickLoginButton();
         logiPage.goToRegisterPage();
         registerPage.goToLoginPage();
-        logiPage.login(email, password);
+        logiPage.login(testUser.getEmail(), testUser.getPassword());
         Assert.assertEquals("После входа пользователь не был перенаправлен на главную страницу.",
                 AppConstants.BASE_URL, driver.getCurrentUrl());
     }
 
     @Test
     @DisplayName("Проверка входа с страницы восстановления пароля")
-    @Description("Тест проверяет сценарий входа после перехода с страницы восстановления пароля. "
-            + "Сценарий: открыть страницу восстановления пароля через форму входа, затем вернуться на форму входа и выполнить авторизацию. "
-            + "Ожидаемый результат: успешная авторизация и перенаправление на главную страницу. Тест прогоняется в chrome и yandex.")
+    @Description("Тест проверяет сценарий входа после перехода с страницы восстановления пароля.")
     public void testLoginFromForgotPasswordPage() {
         mainPage.clickLoginButton();
         logiPage.goToForgotPasswordPage();
         logiPage.goToLoginPage();
-        logiPage.login(email, password);
+        logiPage.login(testUser.getEmail(), testUser.getPassword());
         Assert.assertEquals("После входа пользователь не был перенаправлен на главную страницу.",
                 AppConstants.BASE_URL, driver.getCurrentUrl());
     }
@@ -126,29 +132,5 @@ public class LoginTest {
         if (driver != null) {
             driver.quit();
         }
-    }
-
-    private void createTestUser(String email, String password) {
-        Map<String, Object> userData = new HashMap<>();
-        userData.put("email", email);
-        userData.put("password", password);
-        userData.put("name", faker.name().fullName());
-
-        // Исправленная часть — корректная обработка REST‑ответа
-        io.restassured.response.Response apiResponse = ApiHelper.registerUser(userData);
-
-        // Проверяем статус ответа
-        if (apiResponse.statusCode() != 200) {
-            throw new RuntimeException("API request failed with status: " + apiResponse.statusCode());
-        }
-
-        // Извлекаем JSON и преобразуем в Map
-        Map<String, Object> responseData = apiResponse.jsonPath().getMap("");
-
-        if (responseData == null || !responseData.containsKey("accessToken")) {
-            throw new RuntimeException("Не удалось создать пользователя через API: " + responseData);
-        }
-
-        accessToken = (String) responseData.get("accessToken");
     }
 }

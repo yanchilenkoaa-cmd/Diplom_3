@@ -2,9 +2,8 @@ package com.pages;
 
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
-
-import java.util.Objects;
 
 
 public class RegisterPage extends BasePage {
@@ -21,10 +20,24 @@ public class RegisterPage extends BasePage {
     }
 
     public void register(String name, String email, String password) {
-        Objects.requireNonNull(wait.until(ExpectedConditions.visibilityOfElementLocated(nameField))).sendKeys(name);
-        driver.findElement(emailField).sendKeys(email);
-        driver.findElement(passwordField).sendKeys(password);
-        driver.findElement(registerButton).click();
+        // Ожидание и ввод имени
+        WebElement nameInput = wait.until(ExpectedConditions.elementToBeClickable(nameField));
+        nameInput.clear();
+        nameInput.sendKeys(name);
+
+        // Ожидание и ввод email
+        WebElement emailInput = wait.until(ExpectedConditions.elementToBeClickable(emailField));
+        emailInput.clear();
+        emailInput.sendKeys(email);
+
+        // Ожидание и ввод пароля
+        WebElement passwordInput = wait.until(ExpectedConditions.elementToBeClickable(passwordField));
+        passwordInput.clear();
+        passwordInput.sendKeys(password);
+
+        // Ожидание и клик по кнопке регистрации
+        WebElement registerBtn = wait.until(ExpectedConditions.elementToBeClickable(registerButton));
+        registerBtn.click();
     }
 
     public boolean isErrorPasswordDisplayed() {

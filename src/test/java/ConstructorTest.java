@@ -6,38 +6,38 @@ import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
 import org.openqa.selenium.WebDriver;
 
-@RunWith(Parameterized.class)
+@DisplayName("Тесты переключения вкладок в конструкторе бургеров")
 public class ConstructorTest {
-
-    // Параметр беграузера
-    @Parameterized.Parameter
-    public String browser;
 
     private WebDriver driver;
     private MainPage mainPage;
 
-    // Список браузеров для теста
-    @Parameterized.Parameters(name = "Browser: {0}")
-    public static Object[] browsers() {
-        return new Object[] {"chrome", "yandex"};
+    private String getBrowserFromConfig() {
+        String browser = System.getenv("BROWSER");
+        if (browser == null) {
+            browser = System.getProperty("browser");
+        }
+        if (browser == null) {
+            browser = utils.PropertiesLoader.getProperty("browser", "chrome");
+        }
+        return browser;
     }
 
     @Before
     public void setUp() {
+        String browser = getBrowserFromConfig();
         driver = DriverFactory.createDriver(browser);
         mainPage = new MainPage(driver);
-        mainPage.open(); // открываем веб‑приложение после инициализации страницы
+        mainPage.open();
     }
 
     @Test
     @DisplayName("Проверка переключения на вкладку 'Булки'")
     @Description("Тест проверяет корректность переключения между секциями конструктора бургеров. "
             + "Сценарий: перейти на вкладку 'Соусы', убедиться, что она активна, затем перейти на вкладку 'Булки', "
-            + "проверить её активность. Тест выполняется в разных браузерах (chrome, yandex).")
+            + "проверить её активность.")
     public void testNavigateToBuns() {
         mainPage.navigateToSection("Соусы");
         Assert.assertTrue("Вкладка 'Соусы' не стала активной", mainPage.isSectionActive("Соусы"));
@@ -49,7 +49,7 @@ public class ConstructorTest {
     @Test
     @DisplayName("Проверка переключения на вкладку 'Соусы'")
     @Description("Тест проверяет, что при переходе на вкладку 'Соусы' она становится активной. "
-            + "Проверяется корректность визуального состояния секции. Тест параметризован — выполняется в chrome и yandex.")
+            + "Проверяется корректность визуального состояния секции.")
     public void testNavigateToSauces() {
         mainPage.navigateToSection("Соусы");
         Assert.assertTrue("Вкладка 'Соусы' не стала активной", mainPage.isSectionActive("Соусы"));
@@ -58,7 +58,7 @@ public class ConstructorTest {
     @Test
     @DisplayName("Проверка переключения на вкладку 'Начинки'")
     @Description("Тест проверяет активацию вкладки 'Начинки' после перехода на неё. "
-            + "Убеждается, что интерфейс корректно отображает выбранную секцию. Тест прогоняется в двух браузерах.")
+            + "Убеждается, что интерфейс корректно отображает выбранную секцию.")
     public void testNavigateToFillings() {
         mainPage.navigateToSection("Начинки");
         Assert.assertTrue("Вкладка 'Начинки' не стала активной", mainPage.isSectionActive("Начинки"));

@@ -5,9 +5,17 @@ public class AuthRequest {
     private String password;
     private String name;
 
+    // Конструктор для входа (логин/пароль)
     public AuthRequest(String email, String password) {
         this.email = email;
         this.password = password;
+    }
+
+    // Конструктор для регистрации (все поля)
+    public AuthRequest(String email, String password, String name) {
+        this.email = email;
+        this.password = password;
+        this.name = name;
     }
 
     public String getEmail() {
@@ -17,7 +25,8 @@ public class AuthRequest {
     public String getPassword() {
         return password;
     }
-    String getName() {
+
+    public String getName() {
         return name;
     }
 
@@ -25,4 +34,3 @@ public class AuthRequest {
         this.name = name;
     }
 }
-
